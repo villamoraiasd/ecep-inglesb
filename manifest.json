@@ -1,0 +1,16 @@
+{
+  "name": "Pasaporte ECEP Inglés Básica",
+  "short_name": "ECEP Inglés",
+  "description": "Pruebas oficiales ECEP Inglés Básica 2017–2024, práctica por subtema, audios y simulacros.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#6d1a36",
+  "theme_color": "#6d1a36",
+  "lang": "es",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
