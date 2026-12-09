@@ -247,7 +247,7 @@ const yrsLabel=q=>{const ys=[...new Set(q.occ.map(o=>o.y))].sort();return ys.joi
 const badge=q=>q.src==='ofi'?`<span class="bdg ofi" title="Pregunta oficial: apareció en ${yrsLabel(q)}">Oficial ${yrsLabel(q)}</span>`:`<span class="bdg new" title="Pregunta nueva generada para practicar; no es oficial">Nueva · generada</span>`;
 const chip=s=>`<span class="chip c${s[0]}">${s} ${SUB[s]}</span>`;
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',2200)}
+function toast(t,ms){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',ms||2200)}
 function ask(t,b,yes){$('#mt').textContent=t;$('#mb').textContent=b;$('#modal').classList.add('on');$('#myes').onclick=()=>{$('#modal').classList.remove('on');yes()};$('#mno').onclick=()=>$('#modal').classList.remove('on')}
 /* ---------- navegación ---------- */
 const VIEWS=[['inicio','Inicio','M4 11l8-7 8 7v9h-5v-6H9v6H4z'],['simulacro','Simulacro','M12 3a9 9 0 100 18 9 9 0 000-18zm0 4v5l3 3'],['practica','Práctica','M5 4h14v16H5zM8 9h8M8 13h8M8 17h5'],['pruebas','Pruebas','M7 3h10l3 3v15H7zM10 9h7M10 13h7M10 17h4'],['estudio','Estudio','M4 5h7a3 3 0 013 3v12a2 2 0 00-2-2H4zM20 5h-6'],['progreso','Progreso','M4 20V10M10 20V4M16 20v-7M22 20H2']];
@@ -257,8 +257,11 @@ let Z=null;
 function route(){
  let v=(location.hash||'#inicio').slice(1);if(!VIEWS.some(x=>x[0]===v))v='inicio';
  if(Z&&Z.mode==='sim'&&!Z.done){show('quiz');toast('Simulacro en curso: termínalo o sal con “Salir”');return}
- Z=null;stopSpeech();show(v);R[v]();
+ leaveQ();Z=null;stopSpeech();show(v);R[v]();
 }
+/* posición guardada en Pruebas y Práctica */
+function keepPos(){if(!Z||Z.fin)return;if(Z.mode==='year'){S.yr=S.yr||{};S.yr[Z.ti]={i:Z.i,ans:Z.ans};save()}else if(Z.mode==='prac'){S.pr={ids:Z.ids,i:Z.i,ans:Z.ans,title:Z.title,subs:Z.subs,err:Z.err};save()}}
+function leaveQ(){if(!Z||Z.fin||(Z.mode!=='year'&&Z.mode!=='prac'))return;if(!Object.keys(Z.ans).length&&!Z.i)return;keepPos();toast(Z.mode==='year'?`${Z.title} guardada en la pregunta ${Z.nums[Z.i]} de ${Z.ids.length}. Puedes continuarla desde Pruebas.`:`${Z.title}: ronda guardada en la pregunta ${Z.i+1} de ${Z.ids.length}. Puedes continuarla desde Práctica.`,4500)}
 function show(v){document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));document.querySelectorAll('[data-v]').forEach(a=>a.classList.toggle('on',a.dataset.v===v));document.body.classList.toggle('quiz',v==='quiz');window.scrollTo(0,0)}
 addEventListener('hashchange',route);
 document.querySelectorAll('[data-v]').forEach(a=>a.addEventListener('click',()=>{if(location.hash==='#'+a.dataset.v)setTimeout(route)}));
@@ -309,10 +312,12 @@ R.practica=()=>{
  <div class="row" style="margin:14px 0"><div class="seg" id="srcSeg">${[['all','Oficiales y nuevas'],['ofi','Solo oficiales'],['new','Solo nuevas']].map(([k,t])=>`<button data-k="${k}" class="${src===k?'on':''}">${t}</button>`).join('')}</div>
  ${ALL.some(q=>q.aud)?`<label class="row" style="gap:8px;font-size:15px;cursor:pointer"><input type="checkbox" id="audChk" ${S.set.aud?'checked':''} style="width:22px;height:22px"> Incluir las oficiales de audición sin audio (${ALL.filter(q=>q.aud).length}), para responderlas por contexto</label>`:''}</div>
  <div class="subs">${SUBS.map(s=>{const m=mastery(s),n=pool({sub:[s]}).length,hid=ALL.filter(q=>q.sub===s&&q.aud&&(src==='all'||q.src===src)).length;return`<button class="sub ${PR.subs.includes(s)?'on':''}" data-s="${s}">${chip(s)}<span class="muted" style="font-size:14px">${n} preguntas · ${m.seen?pct(m.m)+' dominado':'sin empezar'}${m.acc!=null?' · '+pct(m.acc)+' acierto':''}${!S.set.aud&&hid?`<br>+${hid} oficiales ocultas porque requieren el audio original`:''}</span><span class="bar"><i style="width:${pct(m.m)}"></i></span></button>`}).join('')}</div>
- <div class="row" style="margin-top:16px"><button class="btn" id="pgo">Ronda de 10${PR.subs.length?' · '+PR.subs.join(', '):' · todos los subtemas'}</button><button class="btn ghost" id="perr">Mis errores (${pool({sub:PR.subs.length?PR.subs:SUBS}).filter(q=>S.a[q.id]&&S.a[q.id].last===false).length})</button></div>`;
+ ${prOk()?`<div class="card" style="margin-top:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span style="flex:1;min-width:200px"><b>Ronda a medias</b><br><span class="muted" style="font-size:14px">${S.pr.title} · ${Object.keys(S.pr.ans).length} de ${S.pr.ids.length} respondidas</span></span><button class="btn" id="pres">Continuar ronda (pregunta ${S.pr.i+1}/${S.pr.ids.length})</button></div>`:''}
+ <div class="row" style="margin-top:16px"><button class="btn${prOk()?' ghost':''}" id="pgo">Ronda de 10${PR.subs.length?' · '+PR.subs.join(', '):' · todos los subtemas'}</button><button class="btn ghost" id="perr">Mis errores (${pool({sub:PR.subs.length?PR.subs:SUBS}).filter(q=>S.a[q.id]&&S.a[q.id].last===false).length})</button></div>`;
  document.querySelectorAll('#srcSeg button').forEach(b=>b.onclick=()=>{S.set.src=b.dataset.k;save();R.practica()});
  if($('#audChk'))$('#audChk').onchange=e=>{S.set.aud=e.target.checked;save();R.practica()};
  document.querySelectorAll('.sub').forEach(b=>b.onclick=()=>{const s=b.dataset.s;PR.subs=PR.subs.includes(s)?PR.subs.filter(x=>x!==s):[...PR.subs,s];R.practica()});
+ if($('#pres'))$('#pres').onclick=resumePractice;
  $('#pgo').onclick=()=>startPractice(PR.subs.length?PR.subs:SUBS,false);
  $('#perr').onclick=()=>startPractice(PR.subs.length?PR.subs:SUBS,true);
 };
@@ -323,9 +328,12 @@ function startPractice(subs,errOnly){
  if(!p.length){toast(errOnly?'No tienes errores pendientes aquí':'No hay preguntas con ese filtro');return}
  const un=shuffle(p.filter(q=>!S.a[q.id])),bad=shuffle(p.filter(q=>S.a[q.id]&&!S.a[q.id].last)),rest=shuffle(p.filter(q=>S.a[q.id]&&S.a[q.id].last));
  const pick=[...bad.slice(0,errOnly?10:4),...un,...bad.slice(4),...rest].filter((q,i,a)=>a.indexOf(q)===i).slice(0,10);
- Z={mode:'prac',ids:groupByPas(pick).map(q=>q.id),i:0,ans:{},title:errOnly?'Mis errores':'Práctica',again:()=>startPractice(subs,errOnly)};
+ Z={mode:'prac',ids:groupByPas(pick).map(q=>q.id),i:0,ans:{},title:errOnly?'Mis errores':'Práctica',subs,err:errOnly,again:()=>startPractice(subs,errOnly)};
+ S.pr=null;save();
  location.hash!=='#practica'&&history.replaceState(null,'','#practica');openQuiz();
 }
+function prOk(){const p=S.pr;return!!(p&&p.ids&&p.ids.length&&p.ids.every(id=>QB[id])&&p.i<p.ids.length)}
+function resumePractice(){const p=S.pr;Z={mode:'prac',ids:p.ids,i:p.i,ans:p.ans||{},title:p.title,subs:p.subs,err:p.err,again:()=>startPractice(p.subs||SUBS,p.err)};location.hash!=='#practica'&&history.replaceState(null,'','#practica');openQuiz()}
 R.simulacro=()=>{
  const h=S.sims.slice(-6).reverse();
  $('#v-simulacro').innerHTML=`<h1>Simulacro ECEP</h1><div class="grid2"><div class="card"><p style="margin-top:0">60 preguntas en <b>2 h 30 min</b>, en el orden de la prueba real: audición, lectura, conocimiento del inglés y enseñanza-evaluación (${SIMD[2]} · ${SIMD[1]} · ${SIMD[3]} · ${SIMD[4]}). No ves la corrección hasta terminar. Puedes marcar preguntas con bandera y volver a ellas.</p>
@@ -351,10 +359,15 @@ R.pruebas=()=>{
  <div class="years">${TESTS.map((t,ti)=>{const its=t.items.map(x=>QB[x.id]);const done=its.filter(q=>S.a[q.id]).length,ok=its.filter(q=>S.a[q.id]&&S.a[q.id].last).length,rep=t.items.filter(x=>QB[x.id].occ[0].y!==t.y).length,au=its.filter(q=>q.aud).length;
  return`<div class="card yr"><h3>${t.years.join(' · ')}</h3><p class="muted" style="margin:.2em 0 .6em;font-size:15px">${t.items.length} preguntas · ${rep} repetidas de años anteriores${au?` · ${au} sin audio original`:` · audios oficiales incluidos`}</p>
  <div class="bar"><i style="width:${pct(done/t.items.length)}"></i></div><p style="font-size:15px;margin:.4em 0 .8em">${done} respondidas · ${ok} correctas</p>
- <div class="row"><button class="btn sm" data-t="${ti}">Rendir en orden</button></div>
+ <div class="row">${yrOk(ti)?`<button class="btn sm" data-c="${ti}">Continuar (pregunta ${t.items[S.yr[ti].i].n}/${t.items.length})</button><button class="btn sm ghost" data-t="${ti}">Empezar desde el inicio</button>`:`<button class="btn sm" data-t="${ti}">Rendir en orden</button>`}</div>
  <details class="yrk"><summary>Ver clave y estado</summary><div class="key">${t.items.map(x=>{const q=QB[x.id],r=S.a[q.id];const orig=q.occ[0].y!==t.y?q.occ[0].y:0;return`<button data-t="${ti}" data-n="${x.n}" title="${q.sub} ${SUB[q.sub]}${orig?' · repetida de '+orig:''}${q.aud?' · requiere audio':''}"><span>${x.n}. <span class="k">${L[q.ans]}</span></span><span class="muted" style="font-size:13px">${q.sub}${orig?' ↺':''}${q.aud?' ♪':''}</span><span class="dot ${r?(r.last?'ok':'no'):''}"></span></button>`}).join('')}</div><p class="muted" style="font-size:13px">↺ repetida de un año anterior · ♪ requiere el audio original</p></details></div>`}).join('')}</div>`;
- document.querySelectorAll('#v-pruebas [data-t]').forEach(b=>b.onclick=()=>{const t=TESTS[b.dataset.t];const i=b.dataset.n?t.items.findIndex(x=>x.n==b.dataset.n):0;Z={mode:'year',ids:t.items.map(x=>x.id),nums:t.items.map(x=>x.n),i,ans:{},title:'Prueba '+t.years.join(' · ')};openQuiz()});
+ document.querySelectorAll('#v-pruebas [data-t]').forEach(b=>b.onclick=()=>{const ti=+b.dataset.t,t=TESTS[ti],sv=yrOk(ti)?S.yr[ti]:null;
+  if(b.dataset.n){openYear(ti,t.items.findIndex(x=>x.n==b.dataset.n),sv&&sv.ans);return}
+  if(sv)ask('¿Empezar desde el inicio?',`Se descarta la posición guardada (pregunta ${t.items[sv.i].n}). Lo que respondiste sigue contando en tu avance.`,()=>{delete S.yr[ti];save();openYear(ti,0)});else openYear(ti,0)});
+ document.querySelectorAll('#v-pruebas [data-c]').forEach(b=>b.onclick=()=>{const ti=+b.dataset.c,sv=S.yr[ti];openYear(ti,sv.i,sv.ans)});
 };
+function yrOk(ti){const s=S.yr&&S.yr[ti];return!!(s&&TESTS[ti]&&s.i<TESTS[ti].items.length)}
+function openYear(ti,i,ans){const t=TESTS[ti];Z={mode:'year',ti,ids:t.items.map(x=>x.id),nums:t.items.map(x=>x.n),i:Math.max(0,i),ans:ans||{},title:'Prueba '+t.years.join(' · ')};openQuiz()}
 R.estudio=()=>{
  $('#v-estudio').innerHTML=`<h1>Estudio por subtema</h1><p class="muted">Basado en el temario 2026 de la ECEP Inglés Básica. Cada lección cierra con lo que más se pregunta.</p>
  <div class="row" style="margin:10px 0 20px">${SUBS.map(s=>`<a class="chip c${s[0]}" href="#est-${s.replace('.','-')}" style="text-decoration:none;padding:7px 11px">${s}</a>`).join('')}</div>
@@ -431,7 +444,7 @@ function renderQ(){
  ${Z.mode==='sim'||Z.mode==='year'||Z.mode==='rev'?`<details style="margin-top:16px" ${Z.mode==='sim'?'':''}><summary class="muted" style="cursor:pointer">Ir a otra pregunta</summary><div class="pal">${Z.ids.map((id,i)=>`<button data-j="${i}" class="${Z.ans[id]!=null?'a':''} ${i===Z.i?'cur':''} ${Z.flags&&Z.flags[id]?'f':''}">${Z.nums?Z.nums[i]:i+1}</button>`).join('')}</div></details>`:''}</div></div>`;
  document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>choose(+b.dataset.i));
  $('#pv').onclick=()=>go(Z.i-1);if($('#nx'))$('#nx').onclick=()=>go(Z.i+1);if($('#fin'))$('#fin').onclick=finish;
- $('#qx').onclick=()=>{if(Z.mode==='sim'&&!Z.done)ask('¿Salir del simulacro?','Queda guardado y puedes continuarlo desde Simulacro. El reloj sigue corriendo.',()=>{const z=Z;Z=null;S.cur=z;save();stopSpeech();location.hash='simulacro';route()});else{const back=Z.mode==='year'?'pruebas':Z.mode==='rev'?'simulacro':'practica';Z=null;stopSpeech();location.hash=back;route()}};
+ $('#qx').onclick=()=>{if(Z.mode==='sim'&&!Z.done)ask('¿Salir del simulacro?','Queda guardado y puedes continuarlo desde Simulacro. El reloj sigue corriendo.',()=>{const z=Z;Z=null;S.cur=z;save();stopSpeech();location.hash='simulacro';route()});else{const back=Z.mode==='year'?'pruebas':Z.mode==='rev'?'simulacro':'practica';leaveQ();Z=null;stopSpeech();location.hash=back;route()}};
  if($('#flag'))$('#flag').onclick=()=>{Z.flags[q.id]=!Z.flags[q.id];save();renderQ()};
  document.querySelectorAll('.pal button').forEach(b=>b.onclick=()=>go(+b.dataset.j));
  const pb=document.querySelector('[data-play]');if(pb)pb.onclick=()=>speaking===q.pid?stopSpeech():speak(q.pid);
@@ -441,17 +454,18 @@ function renderQ(){
  if($('#trb'))$('#trb').onclick=()=>{const t=$('#tr');t.hidden=!t.hidden};
  if(speaking===q.pid&&pb)pb.textContent='Detener';
 }
-function go(i){if(i<0||i>=Z.ids.length)return;const p=QB[Z.ids[Z.i]].pid;Z.i=i;if(QB[Z.ids[i]].pid!==p)stopSpeech();if(Z.mode==='sim'){S.cur=Z;save()}renderQ();window.scrollTo({top:0})}
+function go(i){if(i<0||i>=Z.ids.length)return;const p=QB[Z.ids[Z.i]].pid;Z.i=i;if(QB[Z.ids[i]].pid!==p)stopSpeech();if(Z.mode==='sim'){S.cur=Z;save()}else keepPos();renderQ();window.scrollTo({top:0})}
 function choose(i){
  const id=Z.ids[Z.i];
  if(Z.mode==='sim'){Z.ans[id]=i;Z.at[id]=Date.now();S.cur=Z;save();renderQ();return}
  if(Z.ans[id]!=null)return;
- Z.ans[id]=i;rec(id,i===QB[id].ans);renderQ();
+ Z.ans[id]=i;rec(id,i===QB[id].ans);keepPos();renderQ();
  const v=document.querySelector('.verdict');if(v&&v.getBoundingClientRect().bottom>innerHeight)v.scrollIntoView({behavior:'smooth',block:'center'});
 }
 function finish(){
  if(Z.mode==='rev'){showSimResult(Z.res);return}
  if(Z.mode==='sim'){const n=Object.keys(Z.ans).length;if(n<Z.ids.length){ask('¿Terminar el simulacro?',`Tienes ${Z.ids.length-n} preguntas sin responder; cuentan como incorrectas.`,doFinishSim);return}doFinishSim();return}
+ Z.fin=true;if(Z.mode==='year'&&S.yr)delete S.yr[Z.ti];if(Z.mode==='prac')S.pr=null;save();
  const ids=Z.ids,ok=ids.filter(id=>Z.ans[id]===QB[id].ans).length,done=ids.filter(id=>Z.ans[id]!=null).length;
  $('#v-quiz').innerHTML=`<div class="card" style="max-width:640px;margin:0 auto;text-align:center"><p class="big">${ok}/${done}</p><h2>${ok/Math.max(done,1)>=.7?'Bien hecho':'Sigue practicando'}</h2><p class="muted">${Z.title}. Las que fallaste quedan en “Mis errores”.</p><div class="row" style="justify-content:center">${Z.again?'<button class="btn" id="ag">Otra ronda</button>':''}<a class="btn ghost" href="#inicio" id="hm">Ver mis sellos</a></div></div>`;
  if($('#ag'))$('#ag').onclick=Z.again;$('#hm').onclick=()=>{Z=null};
