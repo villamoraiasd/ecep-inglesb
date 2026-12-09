@@ -44,7 +44,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return;
-  if (url.pathname.includes('/audio/')) { e.respondWith(audio(e)); return; }
+  if (url.pathname.endsWith('.mp3')) { e.respondWith(audio(e)); return; }
   e.respondWith(fetch(e.request).then(r => {
     if (r.ok && r.status === 200) { const cp = r.clone(); caches.open(C).then(c => c.put(e.request, cp)); }
     return r;
