@@ -39,6 +39,10 @@ button{cursor:pointer}
 .nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
 .nav a{color:#fff;text-decoration:none;padding:9px 13px;border-radius:9px;font-size:15px;font-weight:700;opacity:.85}
 .nav a:hover{background:#ffffff1f;opacity:1}
+.inst{margin-left:6px;background:var(--gold);color:#2a1408;border:0;border-radius:9px;padding:8px 13px;font-size:15px;font-weight:800;white-space:nowrap}
+.inst[hidden]{display:none}
+@media(max-width:700px){.inst{margin-left:auto}}
+.modal #mb{white-space:pre-line}
 .nav a.on{background:#fff;color:var(--cov);opacity:1}
 .wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px)}
 .view{display:none}.view.on{display:block}
@@ -175,6 +179,7 @@ textarea{width:100%;min-height:90px;border:1px solid var(--ln);border-radius:10p
 <header class="top">
  <a class="brand" href="#inicio"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="3" y="2" width="24" height="26" rx="4" fill="none" stroke="#e2b04a" stroke-width="2"/><circle cx="15" cy="13" r="6" fill="none" stroke="#e2b04a" stroke-width="2"/><path d="M9 21h12" stroke="#e2b04a" stroke-width="2"/></svg><span>Pasaporte ECEP <small>Inglés Básica</small></span></a>
  <nav class="nav" id="nav"></nav>
+ <button class="inst" id="inst" hidden>Instalar app</button>
 </header>
 <main class="wrap">
  <section class="view" id="v-inicio"></section>
@@ -264,7 +269,21 @@ function keepPos(){if(!Z||Z.fin)return;if(Z.mode==='year'){S.yr=S.yr||{};S.yr[Z.
 function leaveQ(){if(!Z||Z.fin||(Z.mode!=='year'&&Z.mode!=='prac'))return;if(!Object.keys(Z.ans).length&&!Z.i)return;keepPos();toast(Z.mode==='year'?`${Z.title} guardada en la pregunta ${Z.nums[Z.i]} de ${Z.ids.length}. Puedes continuarla desde Pruebas.`:`${Z.title}: ronda guardada en la pregunta ${Z.i+1} de ${Z.ids.length}. Puedes continuarla desde Práctica.`,4500)}
 function show(v){document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));document.querySelectorAll('[data-v]').forEach(a=>a.classList.toggle('on',a.dataset.v===v));document.body.classList.toggle('quiz',v==='quiz');window.scrollTo(0,0)}
 addEventListener('hashchange',route);
-document.querySelectorAll('[data-v]').forEach(a=>a.addEventListener('click',()=>{if(location.hash==='#'+a.dataset.v)setTimeout(route)}));
+document.querySelectorAll('[data-v],a.brand').forEach(a=>a.addEventListener('click',()=>{if(location.hash===a.getAttribute('href')||(!location.hash&&a.getAttribute('href')==='#inicio'))setTimeout(route)}));
+/* instalar como app */
+let BIP=null;
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const canInstall=()=>!standalone()&&window.self===window.top&&location.protocol==='https:';
+function instBtn(){$('#inst').hidden=!canInstall()}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();BIP=e;instBtn()});
+addEventListener('appinstalled',()=>{BIP=null;instBtn();toast('App instalada. Búscala en tu pantalla de inicio.',4000)});
+$('#inst').onclick=async()=>{
+ if(BIP){BIP.prompt();try{await BIP.userChoice}catch(e){}BIP=null;instBtn();return}
+ if(isIOS)ask('Instalar en iPhone o iPad','1. Abre esta página en Safari.\n2. Toca el botón Compartir (el cuadrado con la flecha hacia arriba).\n3. Elige “Agregar a inicio” y luego “Agregar”.\n\nLa app quedará en tu pantalla de inicio y funcionará sin internet.',()=>{});
+ else ask('Instalar la app','En el celular (Android): abre esta página en Chrome, toca el menú ⋮ y elige “Instalar app” o “Agregar a la pantalla principal”.\n\nEn el computador: en Chrome o Edge, toca el ícono de instalar al final de la barra de direcciones, o el menú ⋮ → “Instalar Pasaporte ECEP”.\n\nSi ya la instalaste, búscala en tu pantalla de inicio o en tus aplicaciones.',()=>{});
+};
+instBtn();
 /* ---------- sellos ---------- */
 function stamp(i,label,sub,val,col,has){
  const op=has?(.28+.72*val):0,rot=[-8,5,-3,9,-6,4,-10,7][i];
