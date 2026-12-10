@@ -1,7 +1,7 @@
 /* Funciona sin conexión una vez instalada.
    App: red primero (para recibir actualizaciones) y copia en caché.
    Audios: se guardan completos la primera vez que se escuchan y luego se sirven desde el teléfono. */
-const C = 'ecep-ingles-v2';
+const C = 'ecep-ingles-v3';
 const A = 'ecep-ingles-audio-v1';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png',
   './data/keys.js', './data/ofi-2017.js', './data/ofi-2018.js', './data/ofi-2019.js', './data/ofi-2020.js',
@@ -45,7 +45,8 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return;
   if (url.pathname.endsWith('.mp3')) { e.respondWith(audio(e)); return; }
-  e.respondWith(fetch(e.request).then(r => {
+  /* no-cache: siempre pregunta al servidor si hay una versión nueva */
+  e.respondWith(fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }).then(r => {
     if (r.ok && r.status === 200) { const cp = r.clone(); caches.open(C).then(c => c.put(e.request, cp)); }
     return r;
   }).catch(() => caches.match(e.request, { ignoreSearch: true })));
